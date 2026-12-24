@@ -20,7 +20,7 @@ export class Props {
   async load() {
     const b = u => fetch(DATA + u).then(r => r.arrayBuffer()).then(a => new Int16Array(a)), j = u => fetch(DATA + u).then(r => r.json());
     const [lamp, park, props, signs] = await Promise.all([b('lamps.bin'), b('parked.bin'), j('props.json'), j('signs.json')]), w = this.w;
-    const grid = (n, get) => { const g = new Map(); for (let i = 0; i < n; i++) { const e = get(i), k = key(e[0], e[1]); let l = g.get(k); if (!l) g.set(k, l = []); l.push(e); } return g; };
+    const grid = (n, get) => { const g = new Map(); for (let i = 0; i < n; i++) { const e = get(i); if (w.interior.blocks(e[0], e[1])) continue; const k = key(e[0], e[1]); let l = g.get(k); if (!l) g.set(k, l = []); l.push(e); } return g; };
     this.lamps = grid(lamp.length / 3, i => [lamp[i * 3] / 2, lamp[i * 3 + 1] / 2, lamp[i * 3 + 2] === 32767 ? (i * 2.4) % 6.28 : lamp[i * 3 + 2] / 1000]);
     this.parked = grid(park.length / 3, i => [park[i * 3] / 2, park[i * 3 + 1] / 2, (park[i * 3 + 2] >> 1) / 1000, park[i * 3 + 2] & 1, i]); w.parkCells = new Set(); for (let i = 0; i < park.length; i += 3) w.parkCells.add(w.cellIndex(park[i] / 2, park[i + 1] / 2));
     const g5 = l => grid(l.length, i => [l[i][0] / 5, l[i][1] / 5, l[i][2]]); this.signal = g5(props.signal); this.bus = g5(props.bus);

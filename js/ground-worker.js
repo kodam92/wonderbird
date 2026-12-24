@@ -42,6 +42,10 @@ function noise(g, px) { // 가까이서 봤을 때 매끈해 보이지 않게 �
   g.fillStyle = g.createPattern(n, 'repeat'); g.fillRect(0, 0, px, px); g.globalCompositeOperation = 'source-over';
 }
 
+let pv0; function paver() { // 보도블록 무늬 (50px = 1m)
+  if (pv0) return pv0; pv0 = new OffscreenCanvas(100, 100); const g = pv0.getContext('2d'); g.fillStyle = '#8f8a81'; g.fillRect(0, 0, 100, 100);
+  for (let j = 0; j < 10; j++) for (let i = -1; i < 5; i++) { const v = 146 + Math.random() * 26; g.fillStyle = `rgb(${v + 6},${v},${v - 8})`; g.fillRect((i + (j % 2) * .5) * 20, j * 10, 19, 9); } return pv0;
+}
 function draw(i, j, px) {
   const cv = new OffscreenCanvas(px, px), g = cv.getContext('2d'), s = px / CH, x0 = i * CH - W / 2, z0 = j * CH - H / 2, k = j * NX + i;
   g.imageSmoothingQuality = 'high'; g.drawImage(sat, i * 128, j * 128, 128, 128, 0, 0, px, px);
@@ -77,7 +81,8 @@ function draw(i, j, px) {
   g.lineCap = 'round';
   const st = (c, w, col, dash) => { const p = path.get(c); if (!p) return; g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.stroke(p); };
   st(11, 3.5, '#48686a');
-  for (const c of [5, 4, 3, 2]) st(c, ROAD_W[c] + 4.5, 'rgba(168,162,152,.75)');
+  const pave = s >= 1.5 ? g.createPattern(paver(), 'repeat') : 'rgba(168,162,152,.75)'; pave.setTransform?.(new DOMMatrix().scale(.02));
+  for (const c of [5, 4, 3, 2]) st(c, ROAD_W[c] + 4.5, pave);
   st(1, ROAD_W[1] + 2, 'rgba(150,146,138,.8)'); st(0, ROAD_W[0] + 2, 'rgba(150,146,138,.8)');
   st(8, 1.6, 'rgba(170,146,108,.8)'); st(7, 2.2, 'rgba(178,164,150,.85)'); st(9, 3, 'rgba(150,84,70,.85)');
   const asphalt = { 6: '#77756f', 5: '#6a6966', 4: '#5e5e5e', 3: '#585959', 2: '#545556', 1: '#505253', 0: '#4f5152' };

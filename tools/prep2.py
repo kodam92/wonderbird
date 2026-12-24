@@ -31,6 +31,9 @@ for b in B:   # 수원월드컵경기장: 관중석은 게임에서 따로 만�
     if abs(b['c'][0]+5294)<130 and abs(b['c'][1]-6502)<130 and b['a']>5000:
         if b['x']['class']=='stadium':continue
         b.update(m0=27,g0=float(hz([-5305],[6498])[0]),h=30,t=4)
+    if b['x']['n']=='롯데몰성복점':   # 저층부는 interior.js가 그린다. 7~22층 오피스텔만 띄운다(평면은 추정)
+        c=np.array([-1352,3493]);e=np.array([.936,.352]);f=np.array([-.352,.936]);tw=shapely.Polygon([c-e*33-f*10,c+e*33-f*10,c+e*33+f*10,c-e*33+f*10])
+        b.update(p=tw,a=tw.area,c=tuple(c),t=1,num=0,m0=30.05,g0=88.0,h=89)
     keep.append(b)
 B=keep
 for b in B:

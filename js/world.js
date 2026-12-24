@@ -1,6 +1,7 @@
 // 실제 지도 데이터로 만든 수지·분당·광교. 단위는 미터, x=동쪽, z=남쪽, y=해발고도.
 import * as T from '../vendor/three.module.min.js';
 import { Props } from './props.js';
+import { Interior, PODIUM, ROOF } from './interior.js';
 export const W = 14336, H = 18432, CH = 1024, NX = 14, NZ = 18;
 const G = 32, GX = W / G + 1, GZ = H / G + 1, TC = 8, TX = W / TC, TZ = H / TC;
 const DATA = new URL('../data/', import.meta.url).href;
@@ -19,7 +20,7 @@ export class World {
   constructor(scene, renderer, quality) {
     this.scene = scene; this.renderer = renderer; this.setQuality(quality);
     this.uni = { uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new T.Color(0x9cc4e4) }, uSun: { value: new T.Vector3(0, 1, 0) } };
-    this.chunks = new Map(); this.groves = new Map(); this.pending = 0; this.workerReady = false;
+    this.holeTex = { value: null }; this.chunks = new Map(); this.groves = new Map(); this.pending = 0; this.workerReady = false;
   }
   setQuality(q) { this.q = { low: { prop: .6, far: 4200, tex: [512, 256], tree: 200, treeFar: 700, hi: 700 }, mid: { prop: 1, far: 5600, tex: [2048, 512], tree: 300, treeFar: 1100, hi: 330 }, high: { prop: 1.35, far: 7200, tex: [2048, 1024], tree: 400, treeFar: 1500, hi: 1000 } }[q]; }
 
@@ -37,6 +38,7 @@ export class World {
     this.satTex = new T.CanvasTexture(sat.canvas); this.satTex.flipY = false; this.satTex.colorSpace = T.SRGBColorSpace; this.satTex.wrapS = this.satTex.wrapT = T.MirroredRepeatWrapping; this.satTex.anisotropy = 8;
     this.makeMaterials(); this.makeOuter(); this.makeBridges(map.roads); this.makeCars(map.roads); this.makeTreeKit();
     this.street = new Map(); const sa = new Int16Array(st); for (let i = 0; i < sa.length; i += 2) this.street.set(this.cellIndex(sa[i] / 2, sa[i + 1] / 2), [sa[i] / 2, sa[i + 1] / 2]);
+    this.map0 = map.roads; this.interior = new Interior(this, this.scene); this.holeTex.value = this.interior.hole;
     this.props = new Props(this, this.scene); await this.props.load();
     this.worker = new Worker(new URL('./ground-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = e => this.onGround(e.data); this.worker.postMessage({ init: DATA });
@@ -60,13 +62,14 @@ export class World {
     this.terrainMat = (map, near) => {
       const m = new T.MeshLambertMaterial({ map });
       m.onBeforeCompile = s => {
-        Object.assign(s.uniforms, U, { uWater: { value: water } });
+        Object.assign(s.uniforms, U, { uWater: { value: water }, uHole: this.holeTex });
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW; uniform sampler2D uWater; uniform float uTime,uNight; uniform vec3 uSky,uSun;
+varying vec3 vW; uniform sampler2D uWater,uHole; uniform float uTime,uNight; uniform vec3 uSky,uSun;
 float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}`)
           .replace('#include <map_fragment>', `#include <map_fragment>
+vec2 hq=(vW.xz-vec2(-1520.,3400.))/320.; if(hq.x>0.&&hq.y>0.&&hq.x<1.&&hq.y<1.&&texture2D(uHole,hq).r>.5)discard;
 float dist=distance(cameraPosition,vW); float nearF=1.-smoothstep(120.,700.,dist);
 diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,1.12)*.74;
 diffuseColor.rgb*=1.+nearF*((vn(vW.xz*.45)-.5)*.22+(vn(vW.xz*2.3)-.5)*.2);
@@ -219,6 +222,7 @@ diffuseColor.rgb=c; }`)
       for (let gz = Math.floor((z0 - 14) / 32); gz <= Math.floor((z1 + 14) / 32); gz++) for (let gx = Math.floor((x0 - 14) / 32); gx <= Math.floor((x1 + 14) / 32); gx++) { const key = gx * 4096 + gz; let l = grid.get(key); if (!l) grid.set(key, l = []); l.push(rec); }
       for (const c of [9, 20, 45]) if (h >= c) cut[c] = X.length;
     }
+    if (i === 5 && j === 12) { const pp = PODIUM.map(p => new T.Vector2(...p)), all = [{ pts: pp, y0: -1e9, y1: ROOF, x0: -1405, x1: -1219, z0: 3462, z1: 3700 }, ...this.interior.recs]; for (const rec of all) for (let gz = Math.floor((rec.z0 - 14) / 32); gz <= Math.floor((rec.z1 + 14) / 32); gz++) for (let gx = Math.floor((rec.x0 - 14) / 32); gx <= Math.floor((rec.x1 + 14) / 32); gx++) { const key = gx * 4096 + gz; let l = grid.get(key); if (!l) grid.set(key, l = []); l.push(rec); } }
     if (!n) return { grid };
     const pack = () => { const g = new T.BufferGeometry(), A = (a, m, norm) => new T.BufferAttribute(a, m, norm);
       g.setAttribute('position', A(new Float32Array(P), 3)); g.setAttribute('normal', A(Int8Array.from(N, v => Math.round(v * 127)), 3, true)); g.setAttribute('aUv', A(new Float32Array(U), 2)); g.setAttribute('aInf', A(new Float32Array(I), 4));
@@ -310,7 +314,7 @@ diffuseColor.rgb=c; }`)
 
   // ---- 나무: 위성사진에서 숲으로 보이는 곳에 한 그루씩
   treeAt(i, j) {
-    if (i < 0 || j < 0 || i >= TX || j >= TZ) return null; const n = j * TX + i, m = this.mask[n], a = hash(i, j), b = hash(j + 9001, i), s = this.street.get(n); if (s) return { x: s[0], z: s[1], h: 7 + 3.5 * b, r: 2.1 + .8 * a, k: 0 };
+    if (i < 0 || j < 0 || i >= TX || j >= TZ) return null; const n = j * TX + i, m = this.mask[n], a = hash(i, j), b = hash(j + 9001, i), s = this.street.get(n); if (this.interior?.blocks(s ? s[0] : (i + .5) * TC - W / 2, s ? s[1] : (j + .5) * TC - H / 2)) return null; if (s) return { x: s[0], z: s[1], h: 7 + 3.5 * b, r: 2.1 + .8 * a, k: 0 };
     if (Math.abs(i - 233) < 13 && Math.abs(j - 1964) < 16) return null; if (m !== 1 && m !== 2 || m === 1 && this.parkCells?.has(n)) return null; const pine = hash(i >> 2, j >> 2) * .6 + a * .4;
     return { x: (i + .2 + a * .6) * TC - W / 2, z: (j + .2 + b * .6) * TC - H / 2, h: m === 2 ? 9 + 7 * hash(i * 3, j * 5) : 5.5 + 5 * b, r: m === 2 ? 4.4 + 1.5 * a : 2.3 + 1.4 * a, k: pine > .66 ? 1 : 0 };
   }
@@ -367,11 +371,12 @@ this.treeFar = make(0, false); this.treeMat = new T.MeshLambertMaterial({ vertex
     cand.sort((a, b) => a[0] - b[0]); const live = new Set();
     for (const [d, i, j] of cand) { const k = j * 1000 + i; live.add(k); let g = this.groves.get(k); if (!g) { if (made++ >= 3 * budget) continue; this.groves.set(k, g = this.makeGrove(i, j)); } if (g.n) { g.near.visible = d < this.q.tree; g.far.visible = !g.near.visible; } }
     for (const [k, g] of this.groves) if (!live.has(k)) { if (g.n) { this.scene.remove(g.near, g.far); g.near.children.forEach(m => m.dispose()); g.far.dispose(); } this.groves.delete(k); }
-    this.updateCars(dt, p); this.props.update(p, this.q.prop, this.uni.uNight.value); return need.length;
+    this.updateCars(dt, p); this.interior.update(p, dt); this.props.update(p, this.q.prop, this.uni.uNight.value); return need.length;
   }
 
   // ---- 부딪힘 검사. 결과: {hit:종류} 또는 {near:가장 가까운 거리}
   collide(x, y, z, r) {
+    const it = this.interior?.probe(x, y, z, r); if (it) return it;
     let near = 99; const g = this.ground(x, z), w = this.isWater(x, z); if (y - r * .5 < g) return { hit: w ? 'water' : 'ground', g }; near = Math.min(near, 99);
     const c = this.chunk(clamp(Math.floor((x + W / 2) / CH), 0, NX - 1), clamp(Math.floor((z + H / 2) / CH), 0, NZ - 1)), L = [c]; // 칸 경계에 걸친 건물도 검사
     const lx = x - c.cx, lz = z - c.cz; if (Math.abs(lx) > CH / 2 - 60) { const k = this.chunks.get(c.j * NX + c.i + Math.sign(lx)); if (k && k.j === c.j) L.push(k); } if (Math.abs(lz) > CH / 2 - 60) { const k = this.chunks.get((c.j + Math.sign(lz)) * NX + c.i); if (k) L.push(k); }
