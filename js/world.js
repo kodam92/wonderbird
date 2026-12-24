@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { Props } from './props.js';
 import { Interior, PODIUM, ROOF } from './interior.js';
+import { Rooms } from './rooms.js';
 export const W = 14336, H = 18432, CH = 1024, NX = 14, NZ = 18;
 const G = 32, GX = W / G + 1, GZ = H / G + 1, TC = 8, TX = W / TC, TZ = H / TC;
 const DATA = new URL('../data/', import.meta.url).href;
@@ -38,6 +39,9 @@ export class World {
     this.satTex = new T.CanvasTexture(sat.canvas); this.satTex.flipY = false; this.satTex.colorSpace = T.SRGBColorSpace; this.satTex.wrapS = this.satTex.wrapT = T.MirroredRepeatWrapping; this.satTex.anisotropy = 8;
     this.makeMaterials(); this.makeOuter(); this.makeBridges(map.roads); this.makeCars(map.roads); this.makeTreeKit();
     this.street = new Map(); const sa = new Int16Array(st); for (let i = 0; i < sa.length; i += 2) this.street.set(this.cellIndex(sa[i] / 2, sa[i + 1] / 2), [sa[i] / 2, sa[i + 1] / 2]);
+    this.rooms = new Rooms(this, this.scene, await buf('rooms.bin'), await fetch(DATA + 'rooms.json').then(r => r.json()));
+    const R = this.rooms, I0 = () => this.interior; // 실내 전체를 한 창구로 묶는다
+    this.inside = { zoneAt: (x, y, z) => I0().zoneAt(x, y, z) || R.zoneAt(x, y, z), solidAt: (x, y, z) => I0().solidAt(x, y, z) || R.solidAt(x, y, z), air(x, y, z) { return !!this.zoneAt(x, y, z) && !this.solidAt(x, y, z); } };
     this.map0 = map.roads; this.interior = new Interior(this, this.scene); this.holeTex.value = this.interior.hole;
     this.props = new Props(this, this.scene); await this.props.load();
     this.worker = new Worker(new URL('./ground-worker.js', import.meta.url), { type: 'module' });
@@ -177,7 +181,7 @@ diffuseColor.rgb=c; }`)
   // ---- 건물
   makeBuildings(i, j) {
     const D = this.bld, k = j * NX + i; let o = NX * NZ * 8 + D.getUint32(k * 8, true); const n = D.getUint32(k * 8 + 4, true);
-    let P = [], N = [], U = [], I = [], S = [], C = [], X = [], air = 0; const list = [], cut = { 9: 0, 20: 0, 45: 0 };
+    let P = [], N = [], U = [], I = [], S = [], C = [], X = [], air = 0, cutR = null; const list = [], cut = { 9: 0, 20: 0, 45: 0 };
     const col = new T.Color(), roof = new T.Color(), det = [], grid = new Map(), cx = (i + .5) * CH - W / 2, cz = (j + .5) * CH - H / 2;
     const vert = (x, y, z, nx, ny, nz, u, v, t, num, w, h, s, c) => { P.push(x, y, z); N.push(nx, ny, nz); U.push(u, v); I.push(t, num, w, h); S.push(s); C.push(c.r, c.g, c.b); return P.length / 3 - 1; };
     const prism = (pts, y0, y1, t, num, s, dn = 2, lip = 0) => {
@@ -185,6 +189,10 @@ diffuseColor.rgb=c; }`)
       for (let a = 0; a < m; a++) {
         const p = pts[a], q = pts[(a + 1) % m], dx = q.x - p.x, dz = q.y - p.y, l = Math.hypot(dx, dz); if (l < .05) continue;
         const nx = -dz / l, nz = dx / l, h = y1 - y0;
+        if (cutR) { // 드나드는 문이 있는 벽: 문 둘레만 남기고 뚫는다
+          const D2 = [0, cutR.d].map(s => cutR.f.w(s, 0, 0)).find(c => { const ex = c[0] - cx - p.x, ez = c[2] - cz - p.y, al = (ex * dx + ez * dz) / l; return Math.abs((ex * dz - ez * dx) / l) < .3 && al > cutR.w / 2 && al < l - cutR.w / 2; });
+          if (D2) { const m0 = ((D2[0] - cx - p.x) * dx + (D2[2] - cz - p.y) * dz) / l, a0 = m0 - cutR.w / 2, a1 = m0 + cutR.w / 2, F = cutR.y - .02, G = cutR.y + cutR.dh; for (const [e0, e1, b0, b1] of [[0, a0, y0 - dn, y1], [a1, l, y0 - dn, y1], [a0, a1, y0 - dn, F], [a0, a1, G, y1]]) { if (e1 - e0 < .02 || b1 - b0 < .02) continue; const V = (e, y) => vert(p.x + dx * e / l, y, p.y + dz * e / l, nx, 0, nz, e, y - y0, t, num, l, h, s, col), q0 = V(e0, b0); V(e1, b0); V(e1, b1); V(e0, b1); X.push(q0, q0 + 1, q0 + 2, q0, q0 + 2, q0 + 3); } continue; }
+        }
         const v0 = vert(p.x, y0 - dn, p.y, nx, 0, nz, 0, -dn, t, num, l, h, s, col); vert(q.x, y0 - dn, q.y, nx, 0, nz, l, -dn, t, num, l, h, s, col);
         vert(q.x, y1, q.y, nx, 0, nz, l, h, t, num, l, h, s, col); vert(p.x, y1, p.y, nx, 0, nz, 0, h, t, num, l, h, s, col);
         X.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
@@ -204,13 +212,14 @@ diffuseColor.rgb=c; }`)
       else if (t === 0) s > .55 ? col.setHSL(.03 + s2 * .03, .32 + s2 * .15, .34 + s2 * .14) : col.setHSL(.1, .12, .6 + s2 * .24); else if (t === 3) col.setHSL(.09, .3, .72); else if (t === 4) col.setHSL(.58, .06, .7 + s * .12); else col.setRGB(.8, .85, .84);
       const satc = roof.setRGB(sr / 255, sg / 255, sb / 255, T.SRGBColorSpace), lum = (satc.r + satc.g + satc.b) / 3;
       if (t === 0 && s2 < .36) roof.setHSL(.41, .34, .2 + s * .07); else if (t === 4 && sb > sr + 8 || t === 4 && s2 < .3) roof.setHSL(.6, .5, .42); else if (t === 5) roof.setRGB(.8, .85, .84); else { const g = clamp(lum * .62, .1, .3) * (.8 + s * .4); roof.multiplyScalar(.62).lerp(new T.Color(g, g, g * .96), .75); }
+      cutR = this.rooms.byChunk.get(k)?.get(b) || null;
       const flat = h > 6 && t !== 5 && !air, cn = pts.map(p => p.clone()), rc = roof.clone();
       if (t === 0 && nv === 4 && h < 12 && s2 > .62 && !air) { // 박공지붕 집
         const L = [0, 1].map(a => pts[a].distanceTo(pts[a + 1])), a = L[0] > L[1] ? 0 : 1, A = pts[a], B2 = pts[a + 1], C2 = pts[(a + 2) % 4], D2 = pts[(a + 3) % 4], e = y1 - 1.6, m1 = A.clone().add(D2).multiplyScalar(.5), m2 = B2.clone().add(C2).multiplyScalar(.5), rs = [[.02, .5, .3], [.6, .35, .3], [.06, .2, .25], [.37, .3, .22]][Math.floor(s * 4)];
         prism(pts, y0, e, t, num, s); roof.setHSL(...rs); const top = y1 + Math.min(L[0], L[1]) * .16, face = q => { const n = new T.Vector3().crossVectors(new T.Vector3().subVectors(q[1], q[0]), new T.Vector3().subVectors(q[2], q[0])).normalize(); if (n.y < 0) n.negate(); if (n.y < .1) n.y = .51; const v = q.map(p => vert(p.x, p.y, p.z, n.x, Math.max(n.y, .52), n.z, p.x, p.z, t, 0, 0, 0, s, n.y < .515 ? col : roof)); X.push(v[0], v[1], v[2]); if (v[3] !== undefined) X.push(v[0], v[2], v[3]); }, V3 = (p, y, o, u) => new T.Vector3(p.x + (p.x - o.x) * u, y, p.y + (p.y - o.y) * u);
         const c0 = m1.clone().add(m2).multiplyScalar(.5), r1 = V3(m1, top, c0, .06), r2 = V3(m2, top, c0, .06); face([V3(A, e - .1, c0, .08), V3(B2, e - .1, c0, .08), r2, r1]); face([V3(D2, e - .1, c0, .08), V3(C2, e - .1, c0, .08), r2, r1]); face([V3(A, e, c0, 0), V3(D2, e, c0, 0), new T.Vector3(m1.x, top, m1.y)]); face([V3(B2, e, c0, 0), V3(C2, e, c0, 0), new T.Vector3(m2.x, top, m2.y)]);
       } else prism(pts, y0, y1, t, num, s, air ? 0 : 2, flat ? 1.05 : 0);
-      if (flat) det.push([cn, y1 - 1.05, t, s, s2, h, rc]);
+      cutR = null; if (flat) det.push([cn, y1 - 1.05, t, s, s2, h, rc]);
       if ((t === 1 || t === 2) && h > 14) { // 옥탑
         let mx = 0, mz = 0; for (const p of pts) { mx += p.x / nv; mz += p.y / nv; }
         if (inside(pts, mx, mz)) { let e = 0; for (let a = 0; a < nv; a++) { const q = pts[(a + 1) % nv], l = Math.hypot(q.x - pts[a].x, q.y - pts[a].y); if (l > e) { e = l; pts.dx = (q.x - pts[a].x) / l; pts.dz = (q.y - pts[a].y) / l; } }
@@ -314,7 +323,7 @@ diffuseColor.rgb=c; }`)
 
   // ---- 나무: 위성사진에서 숲으로 보이는 곳에 한 그루씩
   treeAt(i, j) {
-    if (i < 0 || j < 0 || i >= TX || j >= TZ) return null; const n = j * TX + i, m = this.mask[n], a = hash(i, j), b = hash(j + 9001, i), s = this.street.get(n); if (this.interior?.blocks(s ? s[0] : (i + .5) * TC - W / 2, s ? s[1] : (j + .5) * TC - H / 2)) return null; if (s) return { x: s[0], z: s[1], h: 7 + 3.5 * b, r: 2.1 + .8 * a, k: 0 };
+    if (i < 0 || j < 0 || i >= TX || j >= TZ) return null; const n = j * TX + i, m = this.mask[n], a = hash(i, j), b = hash(j + 9001, i), s = this.street.get(n); if (this.interior && this.blocks(s ? s[0] : (i + .5) * TC - W / 2, s ? s[1] : (j + .5) * TC - H / 2)) return null; if (s) return { x: s[0], z: s[1], h: 7 + 3.5 * b, r: 2.1 + .8 * a, k: 0 };
     if (Math.abs(i - 233) < 13 && Math.abs(j - 1964) < 16) return null; if (m !== 1 && m !== 2 || m === 1 && this.parkCells?.has(n)) return null; const pine = hash(i >> 2, j >> 2) * .6 + a * .4;
     return { x: (i + .2 + a * .6) * TC - W / 2, z: (j + .2 + b * .6) * TC - H / 2, h: m === 2 ? 9 + 7 * hash(i * 3, j * 5) : 5.5 + 5 * b, r: m === 2 ? 4.4 + 1.5 * a : 2.3 + 1.4 * a, k: pine > .66 ? 1 : 0 };
   }
@@ -371,12 +380,13 @@ this.treeFar = make(0, false); this.treeMat = new T.MeshLambertMaterial({ vertex
     cand.sort((a, b) => a[0] - b[0]); const live = new Set();
     for (const [d, i, j] of cand) { const k = j * 1000 + i; live.add(k); let g = this.groves.get(k); if (!g) { if (made++ >= 3 * budget) continue; this.groves.set(k, g = this.makeGrove(i, j)); } if (g.n) { g.near.visible = d < this.q.tree; g.far.visible = !g.near.visible; } }
     for (const [k, g] of this.groves) if (!live.has(k)) { if (g.n) { this.scene.remove(g.near, g.far); g.near.children.forEach(m => m.dispose()); g.far.dispose(); } this.groves.delete(k); }
-    this.updateCars(dt, p); this.interior.update(p, dt); this.props.update(p, this.q.prop, this.uni.uNight.value); return need.length;
+    this.updateCars(dt, p); this.interior.update(p, dt); this.rooms.update(p, dt, this.q.prop); this.props.update(p, this.q.prop, this.uni.uNight.value); return need.length;
   }
 
   // ---- 부딪힘 검사. 결과: {hit:종류} 또는 {near:가장 가까운 거리}
+  blocks(x, z) { return this.interior.blocks(x, z) || this.rooms.blocks(x, z); }
   collide(x, y, z, r) {
-    const it = this.interior?.probe(x, y, z, r); if (it) return it;
+    const it = this.interior?.probe(x, y, z, r) || this.rooms.probe(x, y, z, r); if (it) return it;
     let near = 99; const g = this.ground(x, z), w = this.isWater(x, z); if (y - r * .5 < g) return { hit: w ? 'water' : 'ground', g }; near = Math.min(near, 99);
     const c = this.chunk(clamp(Math.floor((x + W / 2) / CH), 0, NX - 1), clamp(Math.floor((z + H / 2) / CH), 0, NZ - 1)), L = [c]; // 칸 경계에 걸친 건물도 검사
     const lx = x - c.cx, lz = z - c.cz; if (Math.abs(lx) > CH / 2 - 60) { const k = this.chunks.get(c.j * NX + c.i + Math.sign(lx)); if (k && k.j === c.j) L.push(k); } if (Math.abs(lz) > CH / 2 - 60) { const k = this.chunks.get((c.j + Math.sign(lz)) * NX + c.i); if (k) L.push(k); }

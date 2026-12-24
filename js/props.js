@@ -20,7 +20,7 @@ export class Props {
   async load() {
     const b = u => fetch(DATA + u).then(r => r.arrayBuffer()).then(a => new Int16Array(a)), j = u => fetch(DATA + u).then(r => r.json());
     const [lamp, park, props, signs] = await Promise.all([b('lamps.bin'), b('parked.bin'), j('props.json'), j('signs.json')]), w = this.w;
-    const grid = (n, get) => { const g = new Map(); for (let i = 0; i < n; i++) { const e = get(i); if (w.interior.blocks(e[0], e[1])) continue; const k = key(e[0], e[1]); let l = g.get(k); if (!l) g.set(k, l = []); l.push(e); } return g; };
+    const grid = (n, get) => { const g = new Map(); for (let i = 0; i < n; i++) { const e = get(i); if (w.blocks(e[0], e[1])) continue; const k = key(e[0], e[1]); let l = g.get(k); if (!l) g.set(k, l = []); l.push(e); } return g; };
     this.lamps = grid(lamp.length / 3, i => [lamp[i * 3] / 2, lamp[i * 3 + 1] / 2, lamp[i * 3 + 2] === 32767 ? (i * 2.4) % 6.28 : lamp[i * 3 + 2] / 1000]);
     this.parked = grid(park.length / 3, i => [park[i * 3] / 2, park[i * 3 + 1] / 2, (park[i * 3 + 2] >> 1) / 1000, park[i * 3 + 2] & 1, i]); w.parkCells = new Set(); for (let i = 0; i < park.length; i += 3) w.parkCells.add(w.cellIndex(park[i] / 2, park[i + 1] / 2));
     const g5 = l => grid(l.length, i => [l[i][0] / 5, l[i][1] / 5, l[i][2]]); this.signal = g5(props.signal); this.bus = g5(props.bus);
@@ -55,7 +55,7 @@ export class Props {
     for (let i = Math.floor((p.x - R) / 256); i <= Math.floor((p.x + R) / 256); i++) for (let j = Math.floor((p.z - R) / 256); j <= Math.floor((p.z + R) / 256); j++) { const k = i * 4096 + j, l = this.signCells.get(k); if (!l) continue; live.add(k); if (!this.signs.has(k) && !made++) this.signs.set(k, this.makeSigns(l)); }
     for (const [k, ms] of this.signs) if (!live.has(k)) { for (const m of ms) { this.scene.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } this.signs.delete(k); } else for (const m of ms) m.material.emissiveIntensity = night * .8;
   }
-  makeSigns(list) {
+  makeSigns(list) { list = list.filter(s => !this.w.rooms.onDoor(s[0] / 5, s[2] / 5, s[1] / 5));
     const out = [], N = 64; for (let o = 0; o < list.length; o += N) {
       const part = list.slice(o, o + N), rows = Math.ceil(part.length / 4), hgt = Math.max(64, 2 ** Math.ceil(Math.log2(rows * 64))), c = document.createElement('canvas'); c.width = 1024; c.height = hgt; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; const pos = [], nor = [], uv = [], ix = [];
       part.forEach((s, i) => {

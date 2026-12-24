@@ -3,7 +3,7 @@
 // 공간은 "빈 상자(zone)"들의 합이고, 그 안의 구조물은 "막힌 상자(solid)"다. 둘 다 s 방향으로 기울 수 있다.
 import * as T from '../vendor/three.module.min.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-class Frame { constructor(o, u, n) { Object.assign(this, { o, u, n }); } w(s, y, t) { return [this.o[0] + this.u[0] * s + this.n[0] * t, y, this.o[1] + this.u[1] * s + this.n[1] * t]; } l(x, z) { const a = x - this.o[0], b = z - this.o[1], d = this.u[0] * this.n[1] - this.u[1] * this.n[0]; return [(a * this.n[1] - b * this.n[0]) / d, (this.u[0] * b - this.u[1] * a) / d]; } yaw(ds, dt) { const x = this.u[0] * ds + this.n[0] * dt, z = this.u[1] * ds + this.n[1] * dt; return Math.atan2(-x, -z); } }
+export class Frame { constructor(o, u, n) { Object.assign(this, { o, u, n }); } w(s, y, t) { return [this.o[0] + this.u[0] * s + this.n[0] * t, y, this.o[1] + this.u[1] * s + this.n[1] * t]; } l(x, z) { const a = x - this.o[0], b = z - this.o[1], d = this.u[0] * this.n[1] - this.u[1] * this.n[0]; return [(a * this.n[1] - b * this.n[0]) / d, (this.u[0] * b - this.u[1] * a) / d]; } yaw(ds, dt) { const x = this.u[0] * ds + this.n[0] * dt, z = this.u[1] * ds + this.n[1] * dt; return Math.atan2(-x, -z); } }
 const MALL = new Frame([-1400, 3544], [.6543, .7562], [.7562, -.6543]), STN = new Frame([-1445, 3502], [-.61, .7924], [.7924, .61]);
 const c3 = STN.w(-43, 0, -11), EXIT = new Frame([c3[0], c3[2]], STN.n.map(v => -v), STN.u); // 3번 출구: 길 건너편으로 올라간다
 export const PODIUM = [[-1318, 3543], [-1299, 3494], [-1384, 3462], [-1405, 3514], [-1405, 3527], [-1404, 3534], [-1400, 3544], [-1265, 3700], [-1219, 3659]], ROOF = 118;
@@ -54,10 +54,10 @@ function layout() {
 layout();
 
 // ---- 그림(텍스처)
-const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
-const tex = (c, rep = 1) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+export const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
+export const tex = (c, rep = 1) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
 const speck = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rnd(i, 1) > .5 ? 255 : 0},${rnd(i, 1) > .5 ? 255 : 0},${rnd(i, 1) > .5 ? 250 : 0},${a * rnd(i, 2)})`; g.fillRect(rnd(i, 3) * w, rnd(i, 4) * h, 1 + rnd(i, 5) * 3, 1 + rnd(i, 6) * 2); } };
-const SURF = { // [한 장이 덮는 크기(m), 그리기]
+export const SURF = { // [한 장이 덮는 크기(m), 그리기]
   marble: [4, (g, w) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = 214 + rnd(i, j) * 16; g.fillStyle = `rgb(${v},${v - 4},${v - 12})`; g.fillRect(i * w / 4, j * w / 4, w / 4, w / 4); } g.strokeStyle = 'rgba(150,140,125,.35)'; for (let k = 0; k < 26; k++) { g.beginPath(); let x = rnd(k, 1) * w, y = rnd(k, 2) * w; g.moveTo(x, y); for (let q = 0; q < 5; q++) g.lineTo(x += (rnd(k, q + 3) - .3) * 50, y += (rnd(k, q + 9) - .5) * 50); g.stroke(); } g.strokeStyle = '#a9a296'; g.lineWidth = 1.5; for (let i = 0; i <= 4; i++) { g.strokeRect(i * w / 4, -2, w / 4, w + 4); g.strokeRect(-2, i * w / 4, w + 4, w / 4); } }],
   stone: [3, (g, w) => { for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const v = 168 + rnd(i + 9, j) * 18; g.fillStyle = `rgb(${v},${v},${v - 3})`; g.fillRect(i * w / 5, j * w / 5, w / 5, w / 5); } speck(g, w, w, 5000, .22); g.strokeStyle = '#85858299'; g.lineWidth = 1.2; for (let i = 0; i <= 5; i++) { g.strokeRect(i * w / 5, -2, w / 5, w + 4); g.strokeRect(-2, i * w / 5, w + 4, w / 5); } }],
   wood: [4, (g, w) => { for (let j = 0; j < 16; j++) for (let i = -1; i < 3; i++) { const v = rnd(i + 5, j); g.fillStyle = `rgb(${150 + v * 34},${108 + v * 28},${70 + v * 22})`; g.fillRect((i + (j % 2) * .5) * w / 2.5, j * w / 16, w / 2.5 - 1.5, w / 16 - 1.5); } speck(g, w, w, 2500, .12); }],
@@ -74,8 +74,8 @@ const SURF = { // [한 장이 덮는 크기(m), 그리기]
   curtain: [6, (g, w) => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const v = rnd(i, j + 90); g.fillStyle = `rgb(${58 + v * 34},${84 + v * 38},${100 + v * 44})`; g.fillRect(i * w / 4, j * w / 4, w / 4, w / 4); } g.fillStyle = '#c4c9cc'; for (let i = 0; i < 4; i++) { g.fillRect(i * w / 4, 0, 6, w); g.fillRect(0, i * w / 4, w, 6); } }] };
 const SHOPS = ['ZARA', 'UNIQLO', 'NIKE', 'MUJI', 'COS', 'LUSH', '올리브영', 'ARC N BOOK', '띵굴스토어', '준오헤어', '롯데하이마트', '챔피온더블랙벨트', '타이니 키즈파크', 'illy', 'Paul Bassett', '이성당', 'Krispy Kreme', '공차', '배스킨라빈스', '쉐이크쉑', '신차이', '낙원타코', '두부공작소', '샤브앤', '홍대돈부리', '써브웨이', 'eu피자&파스타', '짐보리', 'Aesop', '신한은행', 'Charles & Keith', '사리원불고기'];
 const FOOD = /공차|이성당|illy|Paul|Krispy|배스킨|쉐이크|신차이|낙원|두부|샤브|돈부리|써브|피자|불고기/;
-function shopAtlas() { return canvas(2048, 2048, g => SHOPS.forEach((n, i) => {
-  g.save(); g.translate(i % 4 * 512, (i >> 2) * 256); g.beginPath(); g.rect(0, 0, 512, 256); g.clip(); const food = FOOD.test(n), hue = Math.floor(rnd(i, 21) * 360), dk = rnd(i, 22) > .45;
+export function shopAtlas(list = SHOPS, isFood = FOOD) { return canvas(2048, 2048, g => list.forEach((n, i) => {
+  g.save(); g.translate(i % 4 * 512, (i >> 2) * 256); g.beginPath(); g.rect(0, 0, 512, 256); g.clip(); const food = isFood.test(n), hue = Math.floor(rnd(i, 21) * 360), dk = rnd(i, 22) > .45;
   g.fillStyle = dk ? '#26272b' : '#eee9df'; g.fillRect(0, 0, 512, 256); const q = g.createLinearGradient(0, 60, 0, 256); q.addColorStop(0, food ? '#ffe7bd' : '#fffaf0'); q.addColorStop(1, food ? '#c08a55' : '#cfc8bd'); g.fillStyle = q; g.fillRect(14, 62, 484, 194);
   g.fillStyle = food ? '#7b5434' : '#e3ddd2'; g.fillRect(90, 80, 332, 120); g.fillStyle = 'rgba(90,70,50,.28)'; g.beginPath(); g.moveTo(14, 256); g.lineTo(90, 200); g.lineTo(422, 200); g.lineTo(498, 256); g.fill(); g.fillStyle = 'rgba(255,255,255,.95)'; for (let k = 0; k < 7; k++) { g.beginPath(); g.ellipse(60 + k * 66, 70, 13, 3.5, 0, 0, 7); g.fill(); }
   for (let r = 0; r < 3; r++) { g.fillStyle = 'rgba(80,60,45,.65)'; g.fillRect(96, 112 + r * 32, 320, 3); for (let k = 0; k < 24; k++) { g.fillStyle = `hsl(${hue + rnd(k, r + i) * 90},${food ? 55 : 38}%,${35 + rnd(k, r + 7) * 40}%)`; const hh = 9 + rnd(k, r + 3) * 15; g.fillRect(100 + k * 13, 112 + r * 32 - hh, 10, hh); } }
@@ -87,13 +87,13 @@ const TXT = [['성복', '#fff', '#a3142c'], ['성복역 1번 출구', '#fff', '#
 const txtAtlas = () => canvas(1024, 1664, g => TXT.forEach(([s, fg, bg], i) => { const x = i % 2 * 512, y = (i >> 1) * 128; g.fillStyle = bg; g.fillRect(x, y, 512, 128); g.fillStyle = fg; g.font = '800 76px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(s).width; g.save(); g.translate(x + 256, y + 68); g.scale(Math.min(1, 480 / w), 1); g.fillText(s, 0, 0); g.restore(); }));
 
 // ---- 면 모으기
-class Mesher {
+export class Mesher {
   constructor() { this.b = new Map(); }
   quad(m, p, n, uv, col) { let g = this.b.get(m); if (!g) this.b.set(m, g = { p: [], n: [], u: [], c: [], i: [] }); const v = g.p.length / 3; for (let k = 0; k < 4; k++) { g.p.push(...p[k]); g.n.push(...n); g.u.push(uv[k][0], uv[k][1]); const c = Array.isArray(col[0]) ? col[k] : col; g.c.push(...c); }
     const a = p[0], b = p[1], c = p[2], e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], d = (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2]; d >= 0 ? g.i.push(v, v + 1, v + 2, v, v + 2, v + 3) : g.i.push(v, v + 2, v + 1, v, v + 3, v + 2); }
   mesh(m, mat) { const g = this.b.get(m); if (!g) return null; const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(g.p, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(g.n, 3)); o.setAttribute('uv', new T.Float32BufferAttribute(g.u, 2)); o.setAttribute('color', new T.Float32BufferAttribute(g.c, 3)); o.setIndex(g.i); return new T.Mesh(o, mat); }
 }
-const ALL = [[0, 0], [1, 0], [1, 1], [0, 1]], FACES = [['t', 0], ['t', 1], ['s', 0], ['s', 1], ['y', 0], ['y', 1]];
+export const ALL = [[0, 0], [1, 0], [1, 1], [0, 1]], FACES = [['t', 0], ['t', 1], ['s', 0], ['s', 1], ['y', 0], ['y', 1]];
 
 export class Interior {
   constructor(world, scene) { this.w = world; this.scene = scene; this.in = new T.Group(); this.out = new T.Group(); scene.add(this.in, this.out); this.t = 0; this.roofs = []; this.recs = []; this.rec(MALL, -36, -34.5, 17, 35, 100, 105); this.rec(MALL, 167, 185, -3.4, -1.5, 105, 110); this.build(); this.makeHole(); this.streets(); }
