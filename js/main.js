@@ -113,7 +113,7 @@ function showBird() { $('btag').textContent = spec.tag; $('bname').textContent =
 
 // ---------- 죽음과 부활
 function burst(p, col, n = 26) { const g = new T.PlaneGeometry(.22, .8); for (let i = 0; i < n; i++) { const o = new T.Mesh(g, new T.MeshLambertMaterial({ color: col, side: T.DoubleSide, transparent: true })); o.position.copy(p); o.rotation.set(rand(0, 6), rand(0, 6), 0); scene.add(o); fx.push({ o, v: V(rand(-7, 7), rand(0, 9), rand(-7, 7)), t: rand(1, 2.2) }); } }
-const WHY = { building: '건물에 부딪혔어요', tree: '나무에 걸렸어요', ground: '땅에 부딪혔어요', bridge: '다리에 부딪혔어요', water: '물에 빠졌어요', hawk: '참매에게 잡혔어요', drone: '드론과 충돌했어요' };
+const WHY = { building: '건물에 부딪혔어요', tree: '나무에 걸렸어요', ground: '땅에 부딪혔어요', bridge: '다리에 부딪혔어요', water: '물에 빠졌어요', hawk: '참매에게 잡혔어요', drone: '드론과 충돌했어요', lamp: '가로등에 부딪혔어요', tower: '송전탑에 부딪혔어요' };
 function die(k) { if (mode !== 'play' || B.safe > 0) return; mode = 'dead'; G.why = WHY[k]; G.lives--; G.combo = 0; G.deadT = 1.9; k === 'water' ? sfx.splash() : sfx.crash(); burst(B.p, spec.c.back, 18); burst(B.p, spec.c.belly, 14); toast(G.why, 1.8, true); $('hurt').style.opacity = .9; B.vel = dirOf(B.yaw, B.pitch).multiplyScalar(k === 'hawk' ? 12 : -5); keys.clear(); }
 function afterDeath() {
   $('hurt').style.opacity = 0; if (G.lives > 0) { foes.forEach(f => stage.remove(f.o)); foes = foes.filter(f => f.kind === 'drone'); foes.forEach(f => stage.add(f.o)); const { p, yaw } = G.back; place(p.x, Math.max(p.y, world.ceiling(p.x, p.z, 60) + 18), p.z, yaw); G.stam = spec.stam; mode = 'play'; toast(`다시 날아요. 남은 목숨 ${G.lives}`); return; }
