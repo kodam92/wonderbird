@@ -27,7 +27,7 @@ gl_FragColor=vec4(c,1.);
 }` })); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
 const TIMES = { day: { dir: [.45, .78, .42], sun: 0xfff1da, si: 3.1, hs: 0xcfe4ff, hg: 0x6d7358, hi: 1.5, top: 0x2f72c4, hor: 0xb5d2e8, night: 0, exp: 1.02 }, sunset: { dir: [-.86, .27, .3], sun: 0xffa560, si: 3.7, hs: 0xd6c6cf, hg: 0x7c6a58, hi: 1.9, top: 0x46649f, hor: 0xf3b98d, night: .35, exp: 1.02 }, night: { dir: [.4, .7, -.45], sun: 0x9fb8ff, si: .75, hs: 0x5a6da6, hg: 0x363a48, hi: 1.7, top: 0x070d22, hor: 0x25304f, night: 1, exp: 1.15 } };
 const sunDir = V(0, 1, 0);
-let world, opt = store.get('opt', { bird: 0, time: 'day', quality: isTouch ? 'low' : 'mid', foes: true, from: 0 });
+let world, opt = store.get('opt', { bird: 0, time: 'day', quality: isTouch ? 'low' : 'mid', foes: true, from: 7, v: 2 }); if (opt.v !== 2) { opt.from = 7; opt.v = 2; } // 기본 출발지: 성복역
 function setTime(k) {
   const t = TIMES[k] || TIMES.day; sunDir.set(...t.dir).normalize(); sun.color.set(t.sun); sun.intensity = t.si; hemi.color.set(t.hs); hemi.groundColor.set(t.hg); hemi.intensity = t.hi; skyU.top.value.set(t.top); skyU.hor.value.set(t.hor); skyU.sun.value.copy(sunDir); skyU.sunC.value.set(t.sun).multiplyScalar(k === 'night' ? .4 : 1); skyU.night.value = t.night; scene.fog.color.set(t.hor); renderer.toneMappingExposure = t.exp;
   world.uni.uNight.value = t.night; world.uni.uSky.value.set(t.hor).lerp(new T.Color(t.top), .35); world.uni.uSun.value.copy(sunDir);
@@ -53,7 +53,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- 이야기
 const STORY = [
-  { intro: '새끼 세 마리가 율동공원 둥지에서 기다려요.\n광교호수에서 반짝이는 먹이를 모아 집으로 돌아갑시다.', foes: [] },
+  { intro: '새끼 세 마리가 율동공원 둥지에서 기다려요.\n성복역에서 출발해 반짝이는 먹이를 모으며 광교호수까지 날아갑시다.', foes: [] },
   { intro: '경기도청을 지나 광교산 시루봉까지 올라갑니다.\n능선에는 참매가 살아요. 쫓아오면 급하게 꺾어 따돌리세요.', foes: [['hawk', .5]] },
   { intro: '신봉동 골짜기로 내려가 성복역과 수지구청을 지납니다.\n아파트 사이로 배달 드론이 다녀요.', foes: [['drone', .3], ['drone', .5], ['drone', .72]] },
   { intro: '죽전에서 탄천을 따라 북쪽으로 갑니다.\n까마귀 떼에 부딪히면 체력을 크게 잃어요.', foes: [['crows', .28], ['crows', .62], ['hawk', .75]] },
@@ -93,7 +93,7 @@ async function startStage(n, keep) {
 }
 async function startFree() {
   mode = 'load'; clearStage(); $('menu').hidden = true; G = { story: false, score: 0, food: 0, lives: spec.lives, stam: spec.stam, combo: 0, evade: 0, foe: [], hawkIn: rand(45, 70), found: store.get('found', []) };
-  const L = world.places.landmarks[opt.from] || world.places.landmarks[0], x = L[1], z = L[2] + 330; await warm(x, z); place(x, Math.max(world.ceiling(x, z, 40) + 45, world.ceiling(x, z - 330, 40) + 20), z, 0); G.back = { p: B.p.clone(), yaw: 0 }; play(); toast(`${steer}. 명소 ${world.places.landmarks.length}곳을 찾아보세요`, 5);
+  const L = world.places.landmarks[opt.from] || world.places.landmarks[0], x = L[1], z = L[2] + 330; await warm(x, z); place(x, Math.max(world.ceiling(x, z, 40) + 45, world.ceiling(x, z - 330, 40) + 20), z, 0); G.back = { p: B.p.clone(), yaw: 0 }; play(); toast(`${steer}. 지도 어디든 갈 수 있어요`, 5);
 }
 function makeNest(p) {
   const y = world.ground(p.x, p.z), g = new T.Group(), wood = new T.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 1 }), h = Math.max(18, p.y - y - 6), tr = new T.Mesh(new T.CylinderGeometry(1, 2.2, h, 9), wood); tr.position.y = h / 2; g.add(tr);
