@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import * as ranking from './ranking.js';
 import { World, W, H } from './world.js';
 import { BIRDS, HAWK, CROW, makeBird, makeDrone } from './birds.js';
 import { sfx, unlock, setWind, toggleMute, muted } from './audio.js';
@@ -105,11 +106,24 @@ function makeNest(p) {
 const SPOTS = () => world.places.landmarks.length + 3;
 const lifeStr = () => '♥'.repeat(Math.max(0, G.lives));
 function play() { unlock(); mode = 'play'; $('panel').hidden = true; $('hud').hidden = false; last = performance.now(); }
-function pause() { mode = 'pause'; setWind(0, false); panel('잠시 쉬는 중', isTouch ? '화면을 끌면 방향, 날갯짓 단추로 가속해요.' : '방향키 또는 WASD: 방향\n스페이스: 날갯짓(가속) · Shift: 감속\nC: 시점 바꾸기 · M: 소리 · Esc: 계속', [['계속 날기', resume, 1], [muted ? '소리 켜기' : '소리 끄기', () => { toggleMute(); pause(); }], ['처음 화면', menu]]); }
+function pause() { mode = 'pause'; setWind(0, false); panel('잠시 쉬는 중', isTouch ? '화면을 끌면 방향, 날갯짓 단추로 가속해요.' : '방향키 또는 WASD: 방향\n스페이스: 날갯짓(가속) · Shift: 감속\nC: 시점 바꾸기 · M: 소리 · Esc: 계속', [['계속 날기', resume, 1], [muted ? '소리 켜기' : '소리 끄기', () => { toggleMute(); pause(); }], ['그만하기', quit]]); }
 function resume() { play(); }
-function panel(t, b, btns) { $('panel').hidden = false; $('ptitle').textContent = t; $('pbody').textContent = b; const d = $('pbtn'); d.replaceChildren(); for (const [l, f, m] of btns) { const e = document.createElement('button'); e.textContent = l; if (m) e.className = 'main'; e.onclick = f; d.append(e); } d.firstChild.focus({ preventScroll: true }); }
+function panel(t, b, btns) { $('panel').hidden = false; $('record').hidden = $('rlist').hidden = true; $('ptitle').textContent = t; $('pbody').textContent = b; const d = $('pbtn'); d.replaceChildren(); for (const [l, f, m] of btns) { const e = document.createElement('button'); e.textContent = l; if (m) e.className = 'main'; e.onclick = f; d.append(e); } d.firstChild.focus({ preventScroll: true }); }
+// ---------- 랭킹
+const kindOf = () => G.story ? 'story' : 'free', runId = () => G.run ||= Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function drawRank(el, l, me) { el.replaceChildren(...(l.length ? l.map((e, i) => { const li = document.createElement('li'), mk = (t, x) => { const o = document.createElement(t); o.textContent = x; return o; }, n = mk('span', e.name); if (e.bird) n.append(mk('small', e.bird)); li.append(mk('i', i + 1), n, mk('em', e.score.toLocaleString())); if (me && e.run === me) li.className = 'me'; return li; }) : [Object.assign(document.createElement('li'), { className: 'none', textContent: '아직 기록이 없어요. 첫 기록을 남겨 보세요.' })])); }
+function showRank(k = store.get('ranktab', 'story')) { store.set('ranktab', k); for (const b of $('ranktabs').querySelectorAll('button')) { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', b.dataset.k === k); b.onclick = () => showRank(b.dataset.k); } drawRank($('ranklist'), ranking.list(k)); }
+// 5위 안이면 끝나는 창에 이름 적는 칸을 띄운다
+function offerRecord() {
+  const g = G, k = kindOf(), run = runId(), score = G.score, bird = spec.name, n = ranking.place(k, score, run); if (!n || g !== G || mode !== 'over') return false;
+  $('rtitle').textContent = `${k === 'story' ? '이야기' : '자유 비행'} 랭킹 ${n}위예요! 이름을 남겨 주세요`; $('record').hidden = false; $('rname').value = store.get('name', ''); if (!isTouch) $('rname').focus({ preventScroll: true });
+  $('record').onsubmit = e => { e.preventDefault(); const name = $('rname').value.trim().slice(0, 10) || '이름 없음'; $('record').hidden = true; if (name !== '이름 없음') store.set('name', name); const ok = ranking.add(k, { name, score, bird, run, at: Date.now() }); store.set('ranktab', k); if (!ok) { $('pbody').textContent += '\n이 브라우저가 저장을 막고 있어 기록을 남기지 못했어요.'; return; } if (g !== G || $('panel').hidden) return; $('rlist').hidden = false; drawRank($('rlist'), ranking.list(k), run); $('pbtn').firstChild?.focus({ preventScroll: true }); };
+  return true;
+}
+// 도중에 그만둘 때도 순위에 들면 저장할 기회를 준다
+function quit() { mode = 'over'; if (!ranking.place(kindOf(), G.score, runId())) return menu(); panel('비행을 마쳤어요', `점수 ${G.score.toLocaleString()} · 모은 먹이 ${G.food}개`, [['처음 화면', menu]]); offerRecord(); }
 let toastT = 0; function toast(m, s = 2.4, bad) { const t = $('toast'); t.textContent = m; t.className = bad ? 'on bad' : 'on'; toastT = s; }
-function menu() { mode = 'menu'; clearStage(); setWind(0, false); $('panel').hidden = true; $('hud').hidden = true; $('menu').hidden = false; $('hurt').style.opacity = 0; bird.visible = true; const L = [-3180, 6780]; B = { p: V(L[0], world.ground(...L) + 62, L[1]) }; showBird(); }
+function menu() { mode = 'menu'; clearStage(); setWind(0, false); $('panel').hidden = true; $('hud').hidden = true; $('menu').hidden = false; $('hurt').style.opacity = 0; bird.visible = true; const L = [-3180, 6780]; B = { p: V(L[0], world.ground(...L) + 62, L[1]) }; showBird(); showRank(); }
 function pick(d) { setBird(opt.bird + d); showBird(); store.set('opt', opt); }
 function showBird() { $('btag').textContent = spec.tag; $('bname').textContent = spec.name; $('bperk').textContent = spec.perk; $('bstat').innerHTML = ['속도', '선회', '체력'].map((n, i) => `<div><dt>${n}</dt><dd>${[1, 2, 3, 4, 5].map(k => `<i class="${k <= spec.stat[i] ? 'on' : ''}"></i>`).join('')}</dd></div>`).join(''); $('dots').innerHTML = BIRDS.map((_, i) => `<i class="${i === opt.bird ? 'on' : ''}"></i>`).join(''); }
 
@@ -119,13 +133,13 @@ const WHY = { building: '건물에 부딪혔어요', tree: '나무에 걸렸어�
 function die(k) { if (mode !== 'play' || B.safe > 0) return; mode = 'dead'; G.why = WHY[k]; G.dz = k === 'inside' ? world.inside.zoneAt(B.p.x, B.p.y, B.p.z) : null; G.lives--; G.combo = 0; G.deadT = 1.9; k === 'water' ? sfx.splash() : sfx.crash(); burst(B.p, spec.c.back, 18); burst(B.p, spec.c.belly, 14); toast(G.why, 1.8, true); $('hurt').style.opacity = .9; B.vel = dirOf(B.yaw, B.pitch).multiplyScalar(k === 'hawk' ? 12 : -5); keys.clear(); }
 function afterDeath() {
   $('hurt').style.opacity = 0; if (G.lives > 0) { foes.forEach(f => stage.remove(f.o)); foes = foes.filter(f => f.kind === 'drone'); foes.forEach(f => stage.add(f.o)); const { p, yaw, indoor } = G.back; place(p.x, indoor ? p.y : Math.max(p.y, world.ceiling(p.x, p.z, 60) + 18), p.z, yaw); if (indoor) { B.in = 1; B.v = 12; B.zone = 'hall'; }; G.stam = spec.stam; mode = 'play'; toast(`다시 날아요. 남은 목숨 ${G.lives}`); return; }
-  mode = 'over'; setWind(0, false); const best = saveBest(); panel('여기까지 날았어요', `${G.why}\n점수 ${G.score.toLocaleString()} · 모은 먹이 ${G.food}개${best}`, G.story ? [['이 장부터 다시', () => { const [s, f] = G.start; G.score = s; G.food = f; G.lives = spec.lives; startStage(G.stage, true); }, 1], ['처음 화면', menu]] : [['다시 날기', startFree, 1], ['처음 화면', menu]]);
+  mode = 'over'; setWind(0, false); const best = saveBest(); panel('여기까지 날았어요', `${G.why}\n점수 ${G.score.toLocaleString()} · 모은 먹이 ${G.food}개${best}`, G.story ? [['이 장부터 다시', () => { const [s, f] = G.start; G.score = s; G.food = f; G.lives = spec.lives; startStage(G.stage, true); }, 1], ['처음 화면', menu]] : [['다시 날기', startFree, 1], ['처음 화면', menu]]); offerRecord();
 }
 function saveBest() { const k = G.story ? 'best' : 'bestfree', b = store.get(k, 0); if (G.score > b) { store.set(k, G.score); return b ? '\n최고 기록이에요!' : ''; } return `\n최고 기록 ${b.toLocaleString()}`; }
 function stageClear() {
   mode = 'over'; sfx.win(); setWind(0, false); const bonus = 500 + Math.round(G.stam) * 3; G.score += bonus; const n = G.stage + 1; store.set('stage', Math.max(store.get('stage', 0), n));
-  if (n < world.places.stages.length) panel(`${n}장을 마쳤어요`, `도착 보너스 +${bonus}\n점수 ${G.score.toLocaleString()} · 모은 먹이 ${G.food}개`, [['다음 장으로', () => { G.lives = Math.min(spec.lives, G.lives + 1); startStage(n, true); }, 1], ['처음 화면', menu]]);
-  else { const best = saveBest(), r = G.food >= 75 ? '새끼들이 배불리 먹고 잠들었어요.' : G.food >= 35 ? '새끼들이 맛있게 나눠 먹었어요.' : '먹이는 적었지만 무사히 돌아온 것만으로 충분해요.'; panel('둥지에 도착했어요', `${r}\n\n점수 ${G.score.toLocaleString()} · 먹이 ${G.food}개 · 따돌린 참매 ${G.evade}마리${best}`, [['다른 새로 날아보기', menu, 1]]); }
+  if (n < world.places.stages.length) panel(`${n}장을 마쳤어요`, `도착 보너스 +${bonus}\n점수 ${G.score.toLocaleString()} · 모은 먹이 ${G.food}개`, [['다음 장으로', () => { G.lives = Math.min(spec.lives, G.lives + 1); startStage(n, true); }, 1], ['그만하기', quit]]);
+  else { const best = saveBest(), r = G.food >= 75 ? '새끼들이 배불리 먹고 잠들었어요.' : G.food >= 35 ? '새끼들이 맛있게 나눠 먹었어요.' : '먹이는 적었지만 무사히 돌아온 것만으로 충분해요.'; panel('둥지에 도착했어요', `${r}\n\n점수 ${G.score.toLocaleString()} · 먹이 ${G.food}개 · 따돌린 참매 ${G.evade}마리${best}`, [['처음 화면', menu, 1]]); offerRecord(); }
 }
 
 // ---------- 천적과 방해물

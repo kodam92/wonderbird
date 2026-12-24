@@ -19,6 +19,7 @@
 
 <section id="menu" hidden>
   <header><h1>원더버드</h1><p>수지·분당·광교의 하늘을 날아 보세요</p></header>
+  <aside id="rank" aria-label="기록 랭킹"><div id="ranktabs"><b>랭킹</b><button data-k="story">이야기</button><button data-k="free">자유 비행</button></div><ol id="ranklist"></ol></aside>
   <div id="pick"><button id="prev" aria-label="이전 새">‹</button>
     <div id="card"><small id="btag"></small><h2 id="bname"></h2><p id="bperk"></p><dl id="bstat"></dl></div>
     <button id="next" aria-label="다음 새">›</button></div>
@@ -46,7 +47,8 @@
   <div id="stick"><i></i></div>
 </div>
 
-<section id="panel" hidden><div><h2 id="ptitle"></h2><p id="pbody"></p><div id="pbtn"></div></div></section>
+<section id="panel" hidden><div><h2 id="ptitle"></h2><p id="pbody"></p>
+  <form id="record" hidden autocomplete="off"><b id="rtitle"></b><div><input id="rname" maxlength="10" aria-label="이름" placeholder="이름 (10자까지)" enterkeyhint="done"><button class="main">기록 저장</button></div></form><ol id="rlist" hidden></ol><div id="pbtn"></div></div></section>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
