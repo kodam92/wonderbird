@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>원더버드 — 수지·분당·광교 하늘을 나는 새</title>
+<meta name="claude:search" content="실제 지도와 위성사진으로 만든 수지·분당·광교 위를 새가 되어 나는 3D 비행 게임. 새 여섯 종 중 하나를 골라 고리를 통과하고 먹이를 모으며 참매, 까마귀, 드론을 피한다. 이야기 모드와 자유 비행, 낮·노을·밤이 있다.">
+<meta name="description" content="실제 지도로 만든 수지·분당·광교를 새가 되어 날아다니는 3D 비행 게임">
+<meta property="og:title" content="원더버드 — 수지·분당·광교 하늘을 나는 새">
+<meta property="og:description" content="실제 지도로 만든 우리 동네를 새가 되어 날아 보세요.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 13c6-5 10-2 14 4 4-6 8-9 14-4-6 0-9 4-14 11C11 17 8 13 2 13z' fill='%23183a63'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="3D 비행 화면"></canvas>
+<div id="hurt"></div>
+
+<section id="loading"><h1>원더버드</h1><p id="loadmsg">수지·분당·광교 지도를 펼치는 중</p><div class="bar"><i id="loadbar"></i></div></section>
+
+<section id="menu" hidden>
+  <header><h1>원더버드</h1><p>수지·분당·광교의 하늘을 날아 보세요</p></header>
+  <div id="pick"><button id="prev" aria-label="이전 새">‹</button>
+    <div id="card"><small id="btag"></small><h2 id="bname"></h2><p id="bperk"></p><dl id="bstat"></dl></div>
+    <button id="next" aria-label="다음 새">›</button></div>
+  <div id="dots"></div>
+  <div id="go"><button class="main" id="story">이야기 시작</button><button id="free">자유 비행</button></div>
+  <div id="opts">
+    <label>시간 <select id="time"><option value="day">낮</option><option value="sunset">노을</option><option value="night">밤</option></select></label>
+    <label>화질 <select id="quality"><option value="low">가볍게</option><option value="mid">보통</option><option value="high">선명하게</option></select></label>
+    <label>출발지 <select id="from"></select></label>
+    <label class="chk"><input type="checkbox" id="foes" checked> 자유 비행에도 천적 등장</label>
+  </div>
+  <footer>지도 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 기여자</a>, <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> · 위성사진: Copernicus Sentinel 데이터 2026 (가공) · 지형: Mapzen/AWS Terrain Tiles</footer>
+</section>
+
+<div id="hud" hidden>
+  <div id="place"><b id="dong"></b><span id="mission"></span></div>
+  <div id="score"><b id="pts">0</b><span id="lives"></span></div>
+  <canvas id="map" width="300" height="300"></canvas>
+  <div id="gauge"><div><span>속도</span><b id="spd"></b></div><div><span>고도</span><b id="alt"></b></div><div class="st"><span>체력</span><i><em id="stam"></em></i></div></div>
+  <div id="target"><i></i><span></span></div><div id="danger"><i></i><span></span></div>
+  <div id="labels"></div>
+  <div id="toast" role="status"></div>
+  <button id="pausebtn" aria-label="일시정지">Ⅱ</button>
+  <div id="touch"><button id="tbrake">감속</button><button id="tflap">날갯짓</button></div>
+  <div id="stick"><i></i></div>
+</div>
+
+<section id="panel" hidden><div><h2 id="ptitle"></h2><p id="pbody"></p><div id="pbtn"></div></div></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
