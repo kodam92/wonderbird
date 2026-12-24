@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "rank": {
+      "$kind": {
+        ".read": "$kind === 'story' || $kind === 'free'",
+        ".indexOn": "score",
+        "$run": {
+          ".write": "($kind === 'story' || $kind === 'free') && newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val())",
+          ".validate": "$run.matches(/^[a-z0-9]{8,20}$/) && newData.hasChildren(['name', 'score', 'bird', 'at'])",
+          "name": { ".validate": "newData.isString() && newData.val().matches(/^.{1,10}$/)" },
+          "score": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1000000 && newData.val() % 1 === 0" },
+          "bird": { ".validate": "newData.isString() && newData.val().matches(/^.{1,6}$/)" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

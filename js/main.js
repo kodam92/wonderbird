@@ -112,16 +112,24 @@ function panel(t, b, btns) { $('panel').hidden = false; $('record').hidden = $('
 // ---------- 랭킹
 const kindOf = () => G.story ? 'story' : 'free', runId = () => G.run ||= Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function drawRank(el, l, me) { el.replaceChildren(...(l.length ? l.map((e, i) => { const li = document.createElement('li'), mk = (t, x) => { const o = document.createElement(t); o.textContent = x; return o; }, n = mk('span', e.name); if (e.bird) n.append(mk('small', e.bird)); li.append(mk('i', i + 1), n, mk('em', e.score.toLocaleString())); if (me && e.run === me) li.className = 'me'; return li; }) : [Object.assign(document.createElement('li'), { className: 'none', textContent: '아직 기록이 없어요. 첫 기록을 남겨 보세요.' })])); }
-function showRank(k = store.get('ranktab', 'story')) { store.set('ranktab', k); for (const b of $('ranktabs').querySelectorAll('button')) { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', b.dataset.k === k); b.onclick = () => showRank(b.dataset.k); } drawRank($('ranklist'), ranking.list(k)); }
+let rankReq = 0;
+async function showRank(k = store.get('ranktab', 'story')) {
+  store.set('ranktab', k); const id = ++rankReq; for (const b of $('ranktabs').querySelectorAll('button')) { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', b.dataset.k === k); b.onclick = () => showRank(b.dataset.k); }
+  if (ranking.shared) $('ranklist').innerHTML = '<li class="none">불러오는 중</li>'; const r = await ranking.list(k); if (id !== rankReq) return; drawRank($('ranklist'), r.list); $('ranknote').textContent = !ranking.shared ? '' : r.from === 'all' ? '모두가 함께 보는 랭킹' : '랭킹 서버에 연결하지 못해 이 브라우저의 기록을 보여 줘요';
+}
 // 5위 안이면 끝나는 창에 이름 적는 칸을 띄운다
-function offerRecord() {
-  const g = G, k = kindOf(), run = runId(), score = G.score, bird = spec.name, n = ranking.place(k, score, run); if (!n || g !== G || mode !== 'over') return false;
+async function offerRecord() {
+  const g = G, k = kindOf(), run = runId(), score = G.score, bird = spec.name, n = await ranking.place(k, score, run); if (!n || g !== G || mode !== 'over' || $('panel').hidden) return;
   $('rtitle').textContent = `${k === 'story' ? '이야기' : '자유 비행'} 랭킹 ${n}위예요! 이름을 남겨 주세요`; $('record').hidden = false; $('rname').value = store.get('name', ''); if (!isTouch) $('rname').focus({ preventScroll: true });
-  $('record').onsubmit = e => { e.preventDefault(); const name = $('rname').value.trim().slice(0, 10) || '이름 없음'; $('record').hidden = true; if (name !== '이름 없음') store.set('name', name); const ok = ranking.add(k, { name, score, bird, run, at: Date.now() }); store.set('ranktab', k); if (!ok) { $('pbody').textContent += '\n이 브라우저가 저장을 막고 있어 기록을 남기지 못했어요.'; return; } if (g !== G || $('panel').hidden) return; $('rlist').hidden = false; drawRank($('rlist'), ranking.list(k), run); $('pbtn').firstChild?.focus({ preventScroll: true }); };
-  return true;
+  $('rnote').textContent = ranking.shared ? '이름과 점수는 이 게임을 하는 모두에게 보여요.' : '';
+  $('record').onsubmit = async e => {
+    e.preventDefault(); const typed = $('rname').value.trim().slice(0, 10), name = typed || '이름 없음', still = () => g === G && mode === 'over' && !$('panel').hidden; if (typed) store.set('name', name); $('record').hidden = true; store.set('ranktab', k);
+    const to = await ranking.add(k, { name, score, bird, run }); if (!still()) return; if (!to) $('pbody').textContent += '\n이 브라우저가 저장을 막고 있어 기록을 남기지 못했어요.'; else if (ranking.shared && to === 'me') $('pbody').textContent += '\n랭킹 서버에 연결하지 못해 이 브라우저에만 저장했어요.';
+    const r = await ranking.list(k); if (!still()) return; $('rlist').hidden = false; drawRank($('rlist'), r.list, run); $('pbtn').firstChild?.focus({ preventScroll: true });
+  };
 }
 // 도중에 그만둘 때도 순위에 들면 저장할 기회를 준다
-function quit() { mode = 'over'; if (!ranking.place(kindOf(), G.score, runId())) return menu(); panel('비행을 마쳤어요', `점수 ${G.score.toLocaleString()} · 모은 먹이 ${G.food}개`, [['처음 화면', menu]]); offerRecord(); }
+async function quit() { const g = G; mode = 'over'; $('pbtn').replaceChildren(); if (!await ranking.place(kindOf(), G.score, runId())) return g === G && menu(); if (g !== G) return; panel('비행을 마쳤어요', `점수 ${G.score.toLocaleString()} · 모은 먹이 ${G.food}개`, [['처음 화면', menu]]); offerRecord(); }
 let toastT = 0; function toast(m, s = 2.4, bad) { const t = $('toast'); t.textContent = m; t.className = bad ? 'on bad' : 'on'; toastT = s; }
 function menu() { mode = 'menu'; clearStage(); setWind(0, false); $('panel').hidden = true; $('hud').hidden = true; $('menu').hidden = false; $('hurt').style.opacity = 0; bird.visible = true; const L = [-3180, 6780]; B = { p: V(L[0], world.ground(...L) + 62, L[1]) }; showBird(); showRank(); }
 function pick(d) { setBird(opt.bird + d); showBird(); store.set('opt', opt); }
